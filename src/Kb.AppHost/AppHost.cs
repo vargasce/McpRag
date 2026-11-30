@@ -18,7 +18,8 @@ var kbdb = sql.AddDatabase("kbdb");
 var ollama = builder
   .AddOllama("ollama")
   .WithDataVolume()
-  .WithLifetime(ContainerLifetime.Persistent);
+  .WithLifetime(ContainerLifetime.Persistent)
+  .WithEnvironment("OLLAMA_KEEP_ALIVE", "24h");
 
 var embeddings = ollama.AddModel("embeddings", "bge-m3");
 
@@ -66,6 +67,18 @@ builder
   .WithReference(kbdb)
   .WithReference(serviceBus)
   .WaitFor(kbdb)
+  .WaitFor(serviceBus);
+
+// Worker
+builder
+  .AddProject<Projects.Kb_Worker>("ingest-worker")
+  .WithReference(qdrant)
+  .WithReference(kbdb)
+  .WithReference(embeddings)
+  .WithReference(serviceBus)
+  .WaitFor(qdrant)
+  .WaitFor(kbdb)
+  .WaitFor(embeddings)
   .WaitFor(serviceBus);
 
 builder.Build().Run();

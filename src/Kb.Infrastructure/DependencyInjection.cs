@@ -60,6 +60,21 @@ public static class DependencyInjection
   }
 
   ///<summary>
+  /// Add service by Ingest Worker proyect.
+  ///</summary>
+  ///<param name="builder"> this IHostApplicationBuilder </param>
+  public static IHostApplicationBuilder AddKnowledgeIngestWorker(
+    this IHostApplicationBuilder builder
+  )
+  {
+    builder.AddKnowledgeBase();
+    builder.Services.AddSingleton<IChunkingManager, ChunkingManager>();
+    builder.Services.AddScoped<IDocumentRegistry, DocumentRegistry>();
+    builder.Services.AddScoped<IDocumentProcessor, DocumentProcessor>();
+    return builder;
+  }
+
+  ///<summary>
   /// Add service by Ingest API proyect.
   ///</summary>
   ///<param name="builder"> this IHostApplicationBuilder </param>
