@@ -7,5 +7,6 @@
     <Project Path="src/Kb.IngestionApi/Kb.IngestionApi.csproj" />
     <Project Path="src/Kb.McpServer/Kb.McpServer.csproj" />
     <Project Path="src/Kb.ServiceDefaults/Kb.ServiceDefaults.csproj" />
+    <Project Path="src/Kb.Worker/Kb.Worker.csproj" />
   </Folder>
 </Solution>

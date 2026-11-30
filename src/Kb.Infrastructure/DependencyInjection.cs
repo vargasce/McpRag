@@ -1,8 +1,12 @@
+using Azure.Identity;
+using Azure.Messaging.ServiceBus;
 using Kb.Core.Abstractions;
 using Kb.Core.Chunking;
 using Kb.Core.Ingestion;
 using Kb.Core.KnowledgeMcp;
+using Kb.Core.Messaging;
 using Kb.Core.Utils;
+using Kb.Infrastructure.AzureBus;
 using Kb.Infrastructure.Persistence;
 using Kb.Infrastructure.VectorStore;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +34,11 @@ public static class DependencyInjection
       .Bind(builder.Configuration.GetSection(KbOptions.Seccion))
       .ValidateOnStart();
 
+    builder
+      .Services.AddOptions<MessagingOptions>()
+      .Bind(builder.Configuration.GetSection(MessagingOptions.Section))
+      .ValidateOnStart();
+
     return builder;
   }
 
@@ -43,7 +52,37 @@ public static class DependencyInjection
     builder.Services.AddSingleton<IChunkingManager, ChunkingManager>();
     builder.Services.AddSingleton<IDocumentIngest, DocumentIngest>();
     builder.Services.AddScoped<IDocumentProcessor, DocumentProcessor>();
+    builder.Services.AddScoped<IDocumentRegistry, DocumentRegistry>();
+
     builder.Services.AddSingleton<MarkdownSourceFile>();
+
+    return builder;
+  }
+
+  ///<summary>
+  /// Add service by Ingest API proyect.
+  ///</summary>
+  ///<param name="builder"> this IHostApplicationBuilder </param>
+  public static IHostApplicationBuilder AddKnowledgeIngestApi(this IHostApplicationBuilder builder)
+  {
+    builder.AddKnowledgeBase();
+    builder.Services.AddScoped<IDocumentRegistry, DocumentRegistry>();
+
+    return builder;
+  }
+
+  ///<summary>
+  /// Add service Messagin
+  ///</summary>
+  ///<param name="builder"> this IHostApplicationBuilder </param>
+  public static IHostApplicationBuilder AddKnowledgeMessaging(this IHostApplicationBuilder builder)
+  {
+    builder.AddAzureServiceBusClient("messaging");
+    builder.Services.AddSingleton(sp =>
+      sp.GetRequiredService<ServiceBusClient>().CreateSender("ingest")
+    );
+
+    builder.Services.AddSingleton<IIngestQueue, ServiceBusIngestQueue>();
 
     return builder;
   }

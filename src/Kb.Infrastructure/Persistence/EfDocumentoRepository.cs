@@ -20,10 +20,7 @@ internal sealed class EfDocumentoRepository(KbDbContext db) : IDocumentRepositor
 
   public Task<Document?> GetDocumentDomainAsync(Guid documentId, CancellationToken ct = default)
   {
-    return db
-      .Documents.AsNoTracking()
-      .Where(x => x.DocumentId == documentId)
-      .FirstOrDefaultAsync(ct);
+    return db.Documents.Where(x => x.DocumentId == documentId).FirstOrDefaultAsync(ct);
   }
 
   public Task<DocumentDetailMcpDto?> GetDocumentByIdAsync(Guid id, CancellationToken ct = default)
@@ -55,5 +52,13 @@ internal sealed class EfDocumentoRepository(KbDbContext db) : IDocumentRepositor
   public Task SaveChangesAsync(CancellationToken ct = default)
   {
     return db.SaveChangesAsync(ct);
+  }
+
+  public async Task<DocumentStatusDto?> GetDocumentStatusAsync(
+    Guid documentId,
+    CancellationToken ct = default
+  )
+  {
+    throw new Exception();
   }
 }

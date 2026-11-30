@@ -31,7 +31,7 @@ var serviceBus = builder
   .RunAsEmulator(emulador => emulador.WithLifetime(ContainerLifetime.Persistent));
 
 var ingestQueue = serviceBus
-  .AddServiceBusQueue("ingest")
+  .AddServiceBusQueue("ingest-queue", queueName: "ingest")
   .WithProperties(queue =>
   {
     queue.MaxDeliveryCount = 5;

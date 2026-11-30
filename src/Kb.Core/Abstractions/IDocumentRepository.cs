@@ -9,6 +9,8 @@ public interface IDocumentRepository
   Task<IReadOnlyList<DocumentDto>> ListAsync(CancellationToken ct = default);
   Task<DocumentDetailMcpDto?> GetDocumentByIdAsync(Guid id, CancellationToken ct = default);
   Task<Document?> GetDocumentDomainAsync(Guid documentId, CancellationToken ct = default);
+  Task<DocumentStatusDto?> GetDocumentStatusAsync(Guid documentId, CancellationToken ct = default);
+
   void AddDocument(Document document);
   Task SaveChangesAsync(CancellationToken ct = default);
 }

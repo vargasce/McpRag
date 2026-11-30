@@ -4,6 +4,7 @@
     <ProjectReference Include="..\Kb.McpServer\Kb.McpServer.csproj" />
     <ProjectReference Include="..\Kb.Ingest\Kb.Ingest.csproj" />
     <ProjectReference Include="..\Kb.IngestionApi\Kb.IngestionApi.csproj" />
+    <ProjectReference Include="..\Kb.Worker\Kb.Worker.csproj" />
   </ItemGroup>
 
   <ItemGroup>

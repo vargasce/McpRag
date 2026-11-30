@@ -1,5 +1,5 @@
 using Kb.Core.Abstractions;
-using Kb.Core.Domain;
+using Kb.Core.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -18,30 +18,21 @@ public sealed class DocumentIngest(
     await foreach (var entry in _source.ReadFilesAsync(ct))
     {
       await using var scope = _factory.CreateAsyncScope();
-      var repo = scope.ServiceProvider.GetRequiredService<IDocumentRepository>();
+      var documentRegistry = scope.ServiceProvider.GetRequiredService<IDocumentRegistry>();
       var documentProcesor = scope.ServiceProvider.GetRequiredService<IDocumentProcessor>();
 
-      var document = await repo.GetByPathAsync(entry.RelativePath, ct);
+      var document = await documentRegistry.RegitryDocument(
+        entry.RelativePath,
+        entry.Category,
+        entry.Title,
+        entry.Content,
+        ct
+      );
 
-      if (document is null)
-      {
-        document = Document.CreateDocument(
-          entry.RelativePath,
-          entry.Category,
-          entry.Title,
-          entry.Content
-        );
-
-        repo.AddDocument(document);
-      }
+      if (document.RequiresProcessing)
+        await documentProcesor.ProcessAsync(document.DocumentId, ct);
       else
-      {
-        document.UpdateContent(entry.Content, entry.Category, entry.Title);
-      }
-
-      await repo.SaveChangesAsync(ct);
-
-      await documentProcesor.ProcessAsync(document.DocumentId, ct);
+        _logger.SinCambios("No se detecto cambio para procesar.");
     }
 
     _logger.LogInformation("Finish ingest.");
