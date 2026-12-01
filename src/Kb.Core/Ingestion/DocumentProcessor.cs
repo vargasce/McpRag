@@ -1,6 +1,8 @@
 using Kb.Core.Abstractions;
 using Kb.Core.Domain;
 using Kb.Core.Dtos;
+using Kb.Core.Enums;
+using Kb.Core.ExceptionCustom;
 using Kb.Core.Utils;
 using Microsoft.Extensions.Logging;
 
@@ -12,26 +14,40 @@ public sealed class DocumentProcessor(
   IDocumentRepository repo
 ) : IDocumentProcessor
 {
-  public async Task ProcessAsync(Guid documentId, CancellationToken ct = default)
+  public async Task<ProcessResultEnum> ProcessAsync(Guid documentId, CancellationToken ct = default)
   {
     var document = await repo.GetDocumentDomainAsync(documentId, ct);
 
     if (document is null || document.Content is null)
-      return;
+      return ProcessResultEnum.NotFound;
 
     var hash = EncodingUtil.EncodeSha256(document.Content);
 
     if (!document.RequireProccess(hash))
-      return;
+      return ProcessResultEnum.Skipped;
 
     document.MarkProccess();
 
     await repo.SaveChangesAsync(ct);
 
-    await CreateAndSaveChunking(document, hash, ct);
+    return await CreateAndSaveChunking(document, hash, ct);
   }
 
-  private async Task CreateAndSaveChunking(
+  public async Task MarkAsFailedAsync(
+    Guid documentId,
+    string reason,
+    CancellationToken ct = default
+  )
+  {
+    var document = await repo.GetDocumentDomainAsync(documentId, ct);
+    if (document is null)
+      return;
+
+    document.MarkError($"Re intentos agotados: {reason}");
+    await repo.SaveChangesAsync(ct);
+  }
+
+  private async Task<ProcessResultEnum> CreateAndSaveChunking(
     Document document,
     string hash,
     CancellationToken ct = default
@@ -53,12 +69,23 @@ public sealed class DocumentProcessor(
 
       document.MarkComplete(hash, document.Content, chunks.Count);
     }
-    catch (Exception ex) when (!ct.IsCancellationRequested)
+    catch (PermanentProcessorException ex)
     {
       _logger.ErrorProcesando(ex, document.RelativePath);
       document.MarkError(ex.Message);
+      await repo.SaveChangesAsync(ct);
+      return ProcessResultEnum.PermanentFailure;
+    }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+      _logger.ErrorProcesando(ex, document.RelativePath);
+      document.RegisterTrasientError(ex.Message);
+      await repo.SaveChangesAsync(ct);
+      throw;
     }
 
     await repo.SaveChangesAsync(ct);
+
+    return ProcessResultEnum.Processed;
   }
 }

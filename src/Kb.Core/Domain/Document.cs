@@ -66,4 +66,11 @@ public sealed class Document
     Category = category;
     Title = title;
   }
+
+  public void RegisterTrasientError(string error)
+  {
+    LastError = error.Length > 2000 ? error[..2000] : error;
+    LastDateProccess = DateTimeOffset.Now;
+    StatusDocument = StatusDocumentEnum.Proccess;
+  }
 }

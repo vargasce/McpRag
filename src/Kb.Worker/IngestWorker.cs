@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Azure.Messaging.ServiceBus;
 using Kb.Core.Abstractions;
+using Kb.Core.Enums;
 using Kb.Core.Messaging;
 using Kb.Worker.Utils;
 using Microsoft.Extensions.Options;
@@ -74,13 +75,47 @@ public class IngestWorker(
     // 2. loguear MessageId y DeliveryCount
     logger.InfromationProcessWorker(message.MessageId, message.DeliveryCount, payload.DocumentId);
 
-    // 3. crear un scope, pedir IDocumentProcessor y llamar a ProcessAsync
-    await using var scope = factory.CreateAsyncScope();
-    var serviceProcessor = scope.ServiceProvider.GetRequiredService<IDocumentProcessor>();
-    await serviceProcessor.ProcessAsync(payload.DocumentId, ct);
+    try
+    {
+      // 3. crear un scope, pedir IDocumentProcessor y llamar a ProcessAsync
+      await using var scope = factory.CreateAsyncScope();
+      var serviceProcessor = scope.ServiceProvider.GetRequiredService<IDocumentProcessor>();
 
-    // 4. args.CompleteMessageAsync(args.Message)
-    await args.CompleteMessageAsync(message, ct);
+      var result = await serviceProcessor.ProcessAsync(payload.DocumentId, ct);
+
+      if (result == ProcessResultEnum.NotFound)
+        logger.DocumentNotFound(payload.DocumentId);
+
+      await args.CompleteMessageAsync(message, ct);
+    }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+      if (message.DeliveryCount >= options.Value.MaxDeliveryCount)
+      {
+        await TryMarkAsFailedAsync(payload.DocumentId, ex.Message, ct);
+        await args.DeadLetterMessageAsync(message, "RetriesExhausted", ex.Message, ct);
+      }
+      else
+      {
+        // Quedan intentos: devolver el mensaje a la cola
+        logger.TransientError(ex.Message, message.MessageId, message.DeliveryCount);
+        await args.AbandonMessageAsync(message, cancellationToken: ct);
+      }
+    }
+  }
+
+  private async Task TryMarkAsFailedAsync(Guid documentId, string reason, CancellationToken ct)
+  {
+    try
+    {
+      await using var scope = factory.CreateAsyncScope();
+      var processor = scope.ServiceProvider.GetRequiredService<IDocumentProcessor>();
+      await processor.MarkAsFailedAsync(documentId, reason, ct);
+    }
+    catch (Exception ex)
+    {
+      logger.MarkAsFailedError(ex.Message, documentId);
+    }
   }
 
   private Task HandleErrorAsync(ProcessErrorEventArgs args)

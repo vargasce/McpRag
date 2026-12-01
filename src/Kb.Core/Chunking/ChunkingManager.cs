@@ -2,6 +2,7 @@ using System.Text;
 using Kb.Core.Abstractions;
 using Kb.Core.Domain;
 using Kb.Core.Dtos;
+using Kb.Core.ExceptionCustom;
 using Kb.Core.Utils;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -77,7 +78,7 @@ public sealed class ChunkingManager(
   )
   {
     if (chunksVectors.Count == 0)
-      return;
+      throw new PermanentProcessorException("El documento no tiene contenido indexable");
 
     await _knowledgeStore.ValidateColectionAsync(chunksVectors[0].Vector.Length, ct);
     await _knowledgeStore.UpdateChunksAsync(document, chunksVectors, ct);
