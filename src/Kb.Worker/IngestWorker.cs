@@ -41,7 +41,7 @@ public class IngestWorker(
       logger.LogInformation("OperationCanceledException");
     }
 
-    await procesor.StopProcessingAsync();
+    await procesor.StopProcessingAsync(new CancellationToken());
   }
 
   private async Task HandleMessageAsync(ProcessMessageEventArgs args)

@@ -67,8 +67,8 @@ public sealed class ChunkingManager(
   )
   {
     var vector = await _embeddings.GenerateAsync(texts, cancellationToken: ct);
-
-    return vector.Select(x => x.Vector).ToList();
+    var listFloatVectors = vector.Select(x => x.Vector).ToList();
+    return listFloatVectors;
   }
 
   public async Task SaveChunckQdrant(
