@@ -49,6 +49,11 @@ internal sealed class EfDocumentoRepository(KbDbContext db) : IDocumentRepositor
     db.Documents.Add(document);
   }
 
+  public void Remove(Document document)
+  {
+    db.Remove(document);
+  }
+
   public Task SaveChangesAsync(CancellationToken ct = default)
   {
     return db.SaveChangesAsync(ct);

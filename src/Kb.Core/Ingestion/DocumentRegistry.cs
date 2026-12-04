@@ -1,6 +1,7 @@
 using Kb.Core.Abstractions;
 using Kb.Core.Domain;
 using Kb.Core.Dtos;
+using Kb.Core.Enums;
 using Kb.Core.Utils;
 
 namespace Kb.Core.Ingestion;
@@ -34,5 +35,24 @@ public sealed class DocumentRegistry(IDocumentRepository repo) : IDocumentRegist
     await repo.SaveChangesAsync(ct);
 
     return new RegistryResultDto(document.DocumentId, true, hash);
+  }
+
+  public async Task<DeleteResultEnum> MarkAsDeletedAsync(
+    Guid documentId,
+    CancellationToken ct = default
+  )
+  {
+    var document = await repo.GetDocumentDomainAsync(documentId, ct);
+    if (document is null)
+      return DeleteResultEnum.NotFound;
+
+    if (document.StatusDocument == StatusDocumentEnum.Delete)
+      return DeleteResultEnum.AlreadyDeleted;
+
+    document.MarkToDelete();
+
+    await repo.SaveChangesAsync(ct);
+
+    return DeleteResultEnum.Deleted;
   }
 }

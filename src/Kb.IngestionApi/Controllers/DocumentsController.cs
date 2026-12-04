@@ -1,5 +1,6 @@
 using Kb.Core.Abstractions;
 using Kb.Core.Dtos;
+using Kb.Core.Enums;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Kb.IngestionApi.Controllers;
@@ -48,5 +49,27 @@ public class DocumentsController(
   {
     var status = await repo.GetDocumentStatusAsync(id, ct);
     return status is null ? NotFound() : Ok(status);
+  }
+
+  [HttpDelete("{id:guid}")]
+  [ProducesResponseType<RegisterDocumentResponseDto>(StatusCodes.Status202Accepted)]
+  [ProducesResponseType(StatusCodes.Status404NotFound)]
+  public async Task<IActionResult> DeleteAsync(Guid id, CancellationToken ct = default)
+  {
+    var result = await registry.MarkAsDeletedAsync(id, ct);
+
+    if (result == DeleteResultEnum.Deleted)
+      await queue.EnqueueDeleteAsync(id, ct);
+
+    return result switch
+    {
+      DeleteResultEnum.NotFound => NotFound(),
+      DeleteResultEnum.AlreadyDeleted => NoContent(),
+      DeleteResultEnum.Deleted => Accepted(
+        $"/documents/{id}",
+        new DeleteDocumentResponseDto(id, "Encolado")
+      ),
+      _ => throw new ArgumentOutOfRangeException(result.ToString(), result, null),
+    };
   }
 }

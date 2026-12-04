@@ -6,4 +6,5 @@ public enum StatusDocumentEnum
   Proccess,
   Complete,
   Error,
+  Delete,
 }

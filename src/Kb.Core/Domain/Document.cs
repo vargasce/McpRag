@@ -73,4 +73,9 @@ public sealed class Document
     LastDateProccess = DateTimeOffset.Now;
     StatusDocument = StatusDocumentEnum.Proccess;
   }
+
+  public void MarkToDelete()
+  {
+    StatusDocument = StatusDocumentEnum.Delete;
+  }
 }

@@ -10,3 +10,7 @@ public sealed record RegisterDocumentRequestDto(
 );
 
 public sealed record RegisterDocumentResponseDto(Guid DocumentId, string Status);
+
+public sealed record DeleteDocumentRequestDto([Required] Guid DocumentId);
+
+public sealed record DeleteDocumentResponseDto(Guid DocumentId, string Status);

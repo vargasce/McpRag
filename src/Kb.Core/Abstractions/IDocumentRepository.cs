@@ -12,5 +12,6 @@ public interface IDocumentRepository
   Task<DocumentStatusDto?> GetDocumentStatusAsync(Guid documentId, CancellationToken ct = default);
 
   void AddDocument(Document document);
+  void Remove(Document document);
   Task SaveChangesAsync(CancellationToken ct = default);
 }

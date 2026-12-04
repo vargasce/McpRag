@@ -19,8 +19,22 @@ public sealed class ServiceBusIngestQueue(
     )
     {
       ContentType = "application/json",
-      Subject = "procesar-documento",
+      Subject = MessagingTypes.SubjectIngest,
       MessageId = $"{documentId}:{contentHash}",
+    };
+
+    return _sender.SendMessageAsync(message, ct);
+  }
+
+  public Task EnqueueDeleteAsync(Guid documentId, CancellationToken ct = default)
+  {
+    var message = new ServiceBusMessage(
+      BinaryData.FromObjectAsJson(new DeleteDocumentMessage(documentId))
+    )
+    {
+      ContentType = "application/json",
+      Subject = MessagingTypes.SubjectDelete,
+      MessageId = $"delete-{documentId}",
     };
 
     return _sender.SendMessageAsync(message, ct);

@@ -11,6 +11,7 @@ namespace Kb.Core.Ingestion;
 public sealed class DocumentProcessor(
   IChunkingManager _chunking,
   ILogger<DocumentProcessor> _logger,
+  IKnowledgeStore _store,
   IDocumentRepository repo
 ) : IDocumentProcessor
 {
@@ -31,6 +32,24 @@ public sealed class DocumentProcessor(
     await repo.SaveChangesAsync(ct);
 
     return await CreateAndSaveChunking(document, hash, ct);
+  }
+
+  public async Task<ProcessResultEnum> DeleteAsync(Guid documentId, CancellationToken ct = default)
+  {
+    var document = await repo.GetDocumentDomainAsync(documentId, ct);
+    if (document is null)
+      return ProcessResultEnum.NotFound;
+
+    if (document.StatusDocument != StatusDocumentEnum.Delete)
+      return ProcessResultEnum.Skipped;
+
+    await _store.DeleteDocumentAsync(documentId, ct);
+
+    repo.Remove(document);
+
+    await repo.SaveChangesAsync(ct);
+
+    return ProcessResultEnum.Processed;
   }
 
   public async Task MarkAsFailedAsync(

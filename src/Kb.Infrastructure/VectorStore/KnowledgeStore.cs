@@ -104,6 +104,14 @@ public sealed class KnowledgeStore(QdrantClient qdrant, IOptions<KbOptions> opti
       .ToList();
   }
 
+  public async Task DeleteDocumentAsync(Guid documentId, CancellationToken ct = default)
+  {
+    if (!await qdrant.CollectionExistsAsync(_collection, ct))
+      throw new Exception("Collection not exists for qdrant.");
+
+    await DeleteByDocumentIdAsync(documentId, ct);
+  }
+
   private static string GetString(IDictionary<string, Value> payload, string key) =>
     payload.TryGetValue(key, out var value) ? value.StringValue : "";
 

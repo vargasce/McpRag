@@ -19,4 +19,6 @@ public interface IKnowledgeStore
     string? categoria,
     CancellationToken ct = default
   );
+
+  Task DeleteDocumentAsync(Guid documentId, CancellationToken ct = default);
 }

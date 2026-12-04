@@ -46,53 +46,102 @@ public class IngestWorker(
 
   private async Task HandleMessageAsync(ProcessMessageEventArgs args)
   {
-    // 1. leer el IngestDocumentMessage del body
     var ct = args.CancellationToken;
     var message = args.Message;
-    IngestDocumentMessage? payload;
 
-    try
+    switch (message.Subject)
     {
-      payload = message.Body.ToObjectFromJson<IngestDocumentMessage>();
+      case MessagingTypes.SubjectIngest:
+        await HandleMessageIngestAsync(message, args, ct);
+        break;
+      case MessagingTypes.SubjectDelete:
+        await HandleMessageDeleteAsync(message, args, ct);
+        break;
+      default:
+        await args.DeadLetterMessageAsync(
+          message,
+          "UnknownMessageType",
+          $"Tipo de mensaje desconocido: {message.Subject}",
+          ct
+        );
+        break;
     }
-    catch (JsonException)
-    {
-      payload = null;
-    }
+  }
 
-    if (payload is null || payload.DocumentId == Guid.Empty)
-    {
-      await args.DeadLetterMessageAsync(
-        message,
-        "InvalidPayload",
-        "El body no es un IngestDocumentMessage válido",
-        ct
-      );
+  private async Task HandleMessageDeleteAsync(
+    ServiceBusReceivedMessage message,
+    ProcessMessageEventArgs args,
+    CancellationToken ct = default
+  )
+  {
+    DeleteDocumentMessage? payload = await ReadPayloadAsync<DeleteDocumentMessage>(args, ct);
 
+    if (payload is null)
       return;
-    }
 
-    // 2. loguear MessageId y DeliveryCount
     logger.InfromationProcessWorker(message.MessageId, message.DeliveryCount, payload.DocumentId);
 
+    await ExecuteWithRetriesAsync(
+      args,
+      work: async (processor, ct) =>
+      {
+        var result = await processor.DeleteAsync(payload.DocumentId, ct);
+      }
+    );
+  }
+
+  private async Task HandleMessageIngestAsync(
+    ServiceBusReceivedMessage message,
+    ProcessMessageEventArgs args,
+    CancellationToken ct = default
+  )
+  {
+    IngestDocumentMessage? payload = await ReadPayloadAsync<IngestDocumentMessage>(args, ct);
+
+    if (payload is null)
+      return;
+
+    logger.InfromationProcessWorker(message.MessageId, message.DeliveryCount, payload.DocumentId);
+
+    await ExecuteWithRetriesAsync(
+      args,
+      work: async (procesor, ct) =>
+      {
+        var result = await procesor.ProcessAsync(payload.DocumentId, ct);
+        if (result == ProcessResultEnum.NotFound)
+          logger.DocumentNotFound(payload.DocumentId);
+      },
+      onRetriesExhausted: async ex =>
+      {
+        await TryMarkAsFailedAsync(payload.DocumentId, ex.Message, ct);
+      }
+    );
+  }
+
+  private async Task ExecuteWithRetriesAsync(
+    ProcessMessageEventArgs args,
+    Func<IDocumentProcessor, CancellationToken, Task> work,
+    Func<Exception, Task>? onRetriesExhausted = null
+  )
+  {
+    var ct = args.CancellationToken;
+    var message = args.Message;
+
     try
     {
-      // 3. crear un scope, pedir IDocumentProcessor y llamar a ProcessAsync
       await using var scope = factory.CreateAsyncScope();
       var serviceProcessor = scope.ServiceProvider.GetRequiredService<IDocumentProcessor>();
 
-      var result = await serviceProcessor.ProcessAsync(payload.DocumentId, ct);
-
-      if (result == ProcessResultEnum.NotFound)
-        logger.DocumentNotFound(payload.DocumentId);
-
+      await work(serviceProcessor, ct);
       await args.CompleteMessageAsync(message, ct);
     }
     catch (Exception ex) when (!ct.IsCancellationRequested)
     {
       if (message.DeliveryCount >= options.Value.MaxDeliveryCount)
       {
-        await TryMarkAsFailedAsync(payload.DocumentId, ex.Message, ct);
+        if (onRetriesExhausted is not null)
+          await onRetriesExhausted(ex);
+
         await args.DeadLetterMessageAsync(message, "RetriesExhausted", ex.Message, ct);
       }
       else
@@ -116,6 +165,38 @@ public class IngestWorker(
     {
       logger.MarkAsFailedError(ex.Message, documentId);
     }
+  }
+
+  private static async Task<T?> ReadPayloadAsync<T>(
+    ProcessMessageEventArgs args,
+    CancellationToken ct = default
+  )
+    where T : class, IDocumentMessage
+  {
+    T? payload;
+
+    try
+    {
+      payload = args.Message.Body.ToObjectFromJson<T>();
+    }
+    catch (JsonException)
+    {
+      payload = null;
+    }
+
+    if (payload is null || payload.DocumentId == Guid.Empty)
+    {
+      await args.DeadLetterMessageAsync(
+        args.Message,
+        "InvalidPayload",
+        "El body no es un IngestDocumentMessage válido",
+        ct
+      );
+
+      return null;
+    }
+
+    return payload;
   }
 
   private Task HandleErrorAsync(ProcessErrorEventArgs args)
